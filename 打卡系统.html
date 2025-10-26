@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>打卡系统</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    margin: 20px;
+    background-color: #f9f9f9;
+}
+h1 { text-align: center; }
+.button-container { text-align: center; margin-bottom: 20px; }
+button {
+    padding: 10px 20px;
+    margin: 5px;
+    font-size: 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.3s;
+}
+.btn-work { background-color: #4CAF50; color: white; }
+.btn-work:hover { background-color: #45a049; }
+.btn-off { background-color: #f44336; color: white; }
+.btn-off:hover { background-color: #da190b; }
+.btn-rest { background-color: #ffa500; color: white; font-size: 14px; padding: 6px 12px; }
+.btn-rest:hover { background-color: #e69500; }
+.btn-clear { background-color: #808080; color: white; }
+.btn-clear:hover { background-color: #666666; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background-color: white;
+}
+th, td {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+    text-align: center;
+}
+tr:nth-child(even) { background-color: #f2f2f2; }
+tr.off-record td { color: red; }
+tr.rest-record td { color: orange; }
+.day-separator { background-color: #ddd; font-weight: bold; }
+
+.options { position: relative; display: inline-block; }
+.option-menu {
+    display: none;
+    position: absolute;
+    top: 20px;
+    right: 0;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    min-width: 70px;
+    z-index: 1;
+    text-align: left;
+}
+.option-menu button {
+    background: none;
+    border: none;
+    width: 100%;
+    padding: 5px 10px;
+    cursor: pointer;
+}
+.option-menu button:hover { background-color: #f1f1f1; }
+.dots { cursor: pointer; }
+
+/* 手机屏幕优化 */
+@media (max-width: 600px) {
+    button {
+        padding: 15px 25px;
+        font-size: 20px;
+    }
+    .btn-rest {
+        padding: 10px 18px;
+        font-size: 16px;
+    }
+    table, th, td {
+        font-size: 16px;
+    }
+    th, td {
+        padding: 12px 6px;
+    }
+    .dots {
+        font-size: 20px;
+    }
+}
+</style>
+</head>
+<body>
+
+<h1>打卡系统</h1>
+
+<div class="button-container">
+    <button class="btn-work" onclick="signIn('上班')">上班</button>
+    <button class="btn-off" onclick="signIn('下班')">下班</button>
+    <button class="btn-rest" onclick="confirmRest()">休息</button>
+    <button class="btn-clear" onclick="confirmClear()">清空记录</button>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>日期</th>
+            <th>时间</th>
+            <th>类型</th>
+            <th>操作</th>
+            <th>备注</th>
+        </tr>
+    </thead>
+    <tbody id="recordsBody"></tbody>
+</table>
+
+<script>
+let records = JSON.parse(localStorage.getItem('records')) || [];
+let lastType = records.length ? records[records.length-1].type : null;
+
+function saveRecords() {
+    localStorage.setItem('records', JSON.stringify(records));
+}
+
+function renderRecords() {
+    const tbody = document.getElementById('recordsBody');
+    tbody.innerHTML = '';
+    let lastDate = '';
+    records.slice().reverse().forEach((record, index) => {
+        const date = record.date.split(' ')[0];
+        if(date !== lastDate){
+            const separator = document.createElement('tr');
+            separator.className = 'day-separator';
+            separator.innerHTML = `<td colspan="5">${date}</td>`;
+            tbody.appendChild(separator);
+            lastDate = date;
+        }
+        const row = document.createElement('tr');
+        if(record.type==='下班') row.classList.add('off-record');
+        if(record.type==='休息') row.classList.add('rest-record');
+
+        row.innerHTML = `
+            <td>${record.date.split(' ')[0]}</td>
+            <td>${record.date.split(' ')[1]}</td>
+            <td>${record.type}</td>
+            <td>
+                <div class="options">
+                    <span class="dots" onclick="toggleMenu(this)">⋮</span>
+                    <div class="option-menu">
+                        <button onclick="deleteRecord(${records.length-1-index})">删除</button>
+                        <button onclick="addNote(${records.length-1-index})">备注</button>
+                    </div>
+                </div>
+            </td>
+            <td>${record.note || ''}</td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+function toggleMenu(el){
+    const menu = el.nextElementSibling;
+    // 点击显示/隐藏
+    menu.style.display = menu.style.display==='block' ? 'none' : 'block';
+}
+
+function signIn(type){
+    const now = new Date();
+    if(type==='上班' && lastType==='上班'){
+        alert("请先打下班卡，再打上班卡！");
+        return;
+    }
+    if(type==='下班' && (!lastType || lastType==='下班')){
+        alert("请先打上班卡，再打下班卡！");
+        return;
+    }
+    records.push({ date: now.toLocaleDateString()+' '+now.toLocaleTimeString(), type });
+    lastType = type;
+    saveRecords();
+    renderRecords();
+}
+
+function confirmRest(){
+    if(confirm("确定要打休息卡吗？")){
+        const now = new Date();
+        records.push({ date: now.toLocaleDateString()+' '+now.toLocaleTimeString(), type:'休息' });
+        lastType='休息';
+        saveRecords();
+        renderRecords();
+    }
+}
+
+function deleteRecord(index){
+    if(confirm("确定要删除该记录吗？")){
+        records.splice(index,1);
+        lastType = records.length ? records[records.length-1].type : null;
+        saveRecords();
+        renderRecords();
+    }
+}
+
+function addNote(index){
+    const note = prompt("请输入备注内容：", records[index].note || "");
+    if(note !== null){
+        records[index].note = note;
+        saveRecords();
+        renderRecords();
+    }
+}
+
+function confirmClear(){
+    if(confirm("确定要清空所有记录吗？")){
+        records=[];
+        lastType=null;
+        saveRecords();
+        renderRecords();
+    }
+}
+
+renderRecords();
+</script>
+
+</body>
+</html>
